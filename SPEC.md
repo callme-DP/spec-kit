@@ -48,17 +48,45 @@
   - 范围：`html/v1/demo_week.html` 精力卡；数据仍为 mock，覆盖本周/上周/上上周。
   - 验收：页面显示周切换按钮与维度下拉；选单维度时有当前周主色折线 + 上周淡色折线；选“全部”时仅本周四条折线；切换无空白/报错。
 
-## Mood 记录设计（待讨论/约定）
-- 输入方式：优先读取本地 JSON（来源可为外部 Mood 项目或自建脚本）。若未提供则使用 `html/v1/demo_week.html` 内置占位数据。
-- JSON 期望结构（示例）：`[{ "day": "2024-12-05", "morning": 7, "noon": 8, "evening": 6, "notes": "" }, ...]`。数值范围 1-10，可扩展 notes/tag 字段。
-- 触发场景：
-  - Playbook “生成今日复盘 dashboard”：如有指定 Mood JSON/路径，则读取并填充图表；否则 fallback 到占位 mock。
-  - Playbook “生成日历+精力日报”：可选择从同一 JSON 读取精力分段；缺省继续用 `energy/` 下的记录或 mock。
-- 现有集成：暂无自动写入的外部 Mood 记录器；仅支持“读 JSON + mock 占位”。若需要主动记录，应新增轻量脚本/表单并更新本规范。
-- Playbook 约定（触发短语→动作）：
-  - “生成今日复盘 dashboard”：运行 `main.py` 获取屏幕使用；`daily_report.py` 获取事件/精力；填充/生成 HTML 并打开。
-  - “查看某日屏幕使用时间”：`python3 main.py --date <day>`，汇总输出。
-  - “生成日历+精力日报”：`python3 daily_report.py --date <day> --output html/output/daily_report.html`，总结结果。
+## 新增功能记录（规划中）
+- 编号：FEAT-002-接入苹果日历数据源（Calendar/Mood 数据接入与周报注入）
+  - 目标（feature）：以真实 macOS 日历 + Mood/精力记录替换周报 mock 数据，生成可回溯的报表，保持“耗时=事件合计”一致性。
+  - 功能模块（sections）：
+    1) 数据采集与输入：JXA 读取 Calendar（`daily_report.py` 已有），补充 `--events-json` 示例与字段校验；定义缺权限/空数据回退提示。
+    2) Mood/精力输入：统一 JSON 口径（`day`、`morning/noon/evening` 1-10、`notes/tags`），写入 `energy/` 或 `mood.json`，支持 200KB 滚动。
+    3) 周报数据注入：汇总 Screen Time + Calendar + Mood 生成周级 JSON，注入/生成新版周报（替换 `html/v1/demo_week.html` mock），缺值降级显示。
+    4) 校验与归档：生成后校验耗时=事件合计、Mood 缺段提示；输出归档到 `html/v1/daily/<date>.html`、`html/v1/weekly/<week>.html`。
+  - 任务拆分（tasks）：
+    - T1: 提供 `events.sample.json` 与 `categories.json` 示例，校验字段/越界/空数据提示。
+    - T2: 增加 Mood 写入脚本（早/午/晚 CLI 追加），与 ENERGY_MAX_BYTES 滚动策略对齐。
+    - T3: 设计周级数据结构（屏幕用时、分类事件、Mood、突发），实现生成器脚本输出 JSON。
+    - T4: 改造周报页面/模板以接受周级 JSON，保留 mock 作为 fallback，缺值时做占位提示。
+    - T5: 增加生成后校验（耗时=事件合计、Mood 缺段）并在 HTML/日志提示；生成日/周快照归档。
+    - T6: Calendar 类别映射：按日历名称映射到应用类别（如 工作/沟通/会议、阅读/学习、健康/运动、娱乐、个人日常、家庭日历、无边泳池、突发任务），在「应用类别耗时」与「日历事件概览」中保持一致的左侧类别顺序与命名。
+    - T7: 时间口径对齐：日/周/月/年视图的时间与日期均直接取日历事件的原始 start/end，不做周/月/年的聚合重算；标题使用事件标题；时长严格按单个日程计算。暂不做“未来待办/提醒联动”，仅记录突发任务事件。
+    - T8: Mood 趋势测试分拆：接入 Mood 输入后再做周对比测试，当前保持 Mood mock 不变。
+    - T9: Calendar 字段调研：导出一日样例，确认并记录事件字段名称与形态（开始/结束时间字段名、时区、日历名、标题、备注），为分类映射与时间口径校验提供依据。
+  - 验收：`daily_report.py` 仍可生成日 HTML；新增周级流程能产出真实数据版周报且无空图；缺权限/缺数据时有明确提示或占位；归档可按日期/周编号回溯。
+
+## 想法/备忘（Spec Kit 记录建议）
+- 记录位置：使用 `specs/<feature>/research.md` 或本文件“待办/想法”段落，保持与特性编号关联。
+- 示例想法：日历事件关联任务链接，在事件 notes/URL 中存储对应任务跳转，便于在报表中反查；暂不实现联动，仅记录为未来设计待办。
+- 管理方式：按 Spec Kit 流程，想法进入 spec/research，落地时转为 plan/tasks，再实施；未排期的保留在备忘，不影响当前验收。
+- 编号命名建议：`FEAT-XXX-<模块>`，模块如“接入苹果日历数据源”等，便于后续抽取与按模块聚合。
+
+## Mood/精力记录与交互（需求设计）
+- 输入格式：优先读取本地 JSON，结构示例：
+  - `[{ "day": "2024-12-05", "morning": 7, "noon": 8, "evening": 6, "notes": "跑步后精神好", "tags": ["运动"] }]`
+  - `day` 为本地日期（YYYY-MM-DD）；`morning/noon/evening` 范围 1-10；`notes/tags` 可选。
+- 写入入口：提供轻量脚本/CLI 追加当日记录（早/午/晚各一次），写入 `energy/` 下滚动文件或单独 `mood.json`；超出 200 KB 时自动滚动（与 ENERGY_MAX_BYTES 保持一致）。
+- 注入/展示：
+  - 日报：在精力卡和突发卡旁显示当日早/午/晚评分，缺段时用“未记录”占位并提示。
+  - 周报：`html/v1/demo_week.html` 接入真实 Mood 数据，替换 mock；Mood 与突发任务按周维度对比，仅显示本周与上周。Mood 选择“全部”维度时仅显示本周四条折线，不做上周对比。
+  - 应用耗时/事件概览：支持日/周/月/年切换并保持联动（耗时=事件合计）；Mood/突发仅需周级。
+  - Mood 缺失降级：无 JSON 时退回占位 mock，明确标注“Mock”状态。
+- 校验与提示：生成报表前校验当日/当周记录是否缺段；缺段时在 HTML/日志提示；数值越界或日期跨时区（非本地日）时拒绝或自动修正并提示。
+- 归档：建议在 `html/v1/daily/<date>.html`、`html/v1/weekly/<week>.html` 归档含 Mood 的快照，便于回溯。
+- 待办：[NEEDS CLARIFICATION] 是否与外部 Mood 项目打通（读写 API/文件双向同步）；若需要，需补接口与安全策略。
 
 ## 工作流 / 执行
 1) 需求或变更先更新本 `SPEC.md`（目标、范围、验收）。
