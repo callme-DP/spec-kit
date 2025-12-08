@@ -1,0 +1,745 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>模拟 · 本周 ActivityWatch + Mood + 日历可视化</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --card: #161a23;
+      --accent: #7ad66c;
+      --muted: #8f96a8;
+      --grid: #1f2431;
+      --border: #202736;
+      --text: #e8edf5;
+      --warn: #f19a3e;
+      --pink: #f08ba0;
+      --blue: #66b7ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background: radial-gradient(80% 120% at 20% 20%, rgba(122,214,108,0.08), transparent 40%),
+                  radial-gradient(60% 100% at 80% 0%, rgba(102,183,255,0.08), transparent 35%),
+                  var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      margin: 0;
+      padding: 24px;
+    }
+    h1 { margin: 0 0 12px 0; }
+    h2 { margin: 0 0 12px 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+    p { color: var(--muted); margin: 0 0 16px 0; }
+    .grid { display: grid; gap: 16px; grid-template-columns: 2fr 2fr 1fr; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.3);
+    }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 90px 1fr 90px 80px;
+      align-items: center;
+      gap: 8px;
+      margin: 6px 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .bar-track {
+      background: var(--grid);
+      border-radius: 8px;
+      overflow: hidden;
+      height: 14px;
+      position: relative;
+    }
+    .bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--accent), #66b7ff);
+    }
+    .small { color: var(--muted); font-size: 12px; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+    }
+    th, td {
+      padding: 8px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.02em; }
+    .pill {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: #1f2431;
+      color: var(--text);
+    }
+    .pill.green { color: #90e07d; background: rgba(144,224,125,0.12); }
+    .pill.red { color: #f08ba0; background: rgba(240,139,160,0.12); }
+    .pill.blue { color: #8bc5ff; background: rgba(139,197,255,0.12); }
+    .legend { display: flex; gap: 12px; flex-wrap: wrap; margin: 8px 0; }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .line-chart { width: 100%; height: 220px; }
+    svg { width: 100%; height: 100%; }
+    .tabs { display: inline-flex; gap: 8px; align-items: center; }
+    .tab {
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #1b202c;
+      color: var(--text);
+      cursor: pointer;
+      font-size: 12px;
+    }
+    .tab.active {
+      border-color: #66b7ff;
+      background: rgba(102,183,255,0.12);
+    }
+    .select {
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #1b202c;
+      color: var(--text);
+      font-size: 12px;
+    }
+    .delta {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+    }
+    .delta.up { color: #90e07d; }
+    .delta.down { color: #f08ba0; }
+  </style>
+</head>
+<body>
+  <h1>模拟 · 本周数据预览</h1>
+  <p>数据来源示意：ActivityWatch（应用使用时长）+ 日历导出（事件块）+ Mood 评分（早/午/晚能量）。</p>
+
+  <div class="grid">
+    <div class="card">
+      <h2>应用类别耗时（ActivityWatch） <span class="tabs" id="aw-tabs"><button class="tab active" data-key="day">日</button><button class="tab" data-key="week">周</button><button class="tab" data-key="month">月</button><button class="tab" data-key="year">年</button></span></h2>
+      <div id="aw-bars"></div>
+      <div class="small">说明：当前周期 vs 上周期对比；可替换为 ActivityWatch 导出的真实 bucket 聚合。</div>
+    </div>
+
+    <div class="card">
+      <h2>精力趋势 <span class="tabs" id="energy-tabs"><button class="tab" data-dir="-1">◀</button><span id="energy-label" class="small"></span><button class="tab" data-dir="1">▶</button></span> <select id="energy-dimension" class="select"><option value="all">全部</option><option value="stamina">体力</option><option value="emotion">情感</option><option value="willpower">意志</option><option value="cognition">思维</option></select></h2>
+      <div class="legend" id="energy-legend"></div>
+      <div class="line-chart">
+        <svg id="energy-chart"></svg>
+      </div>
+      <div class="small">体力/情感/意志/思维 1-10 分制；单一维度时与上一周对比，全部时仅展示本周四条折线。</div>
+    </div>
+
+    <div class="card">
+      <h2>突发任务（按周期） <span class="tabs" id="incident-tabs"><button class="tab" data-dir="-1">◀</button><span id="incident-label" class="small"></span><button class="tab" data-dir="1">▶</button></span></h2>
+      <div class="line-chart">
+        <svg id="incident-chart"></svg>
+      </div>
+      <div class="small">示意每日报告的突发任务数量；可用于 SOP 化复盘。</div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px;">
+    <h2>日历事件概览（<span id="calendar-label">本周</span>）</h2>
+    <table id="calendar-table">
+      <thead>
+        <tr><th>日期</th><th>时间</th><th>标题</th><th>类别</th><th>时长</th><th>触发任务</th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+    <div class="small">示意数据：可用你的日历导出（或 daily_report.py 的 events_json）替换。</div>
+  </div>
+
+  <script>
+    // --- 模拟数据 ---
+    const awDatasets = {
+      day: {
+        label: "今日",
+        prevLabel: "昨日",
+        prevTotals: {
+          "工作": 5.0,
+          "沟通/会议": 1.5,
+          "阅读/学习": 0.8,
+          "健康/运动": 0.6,
+          "娱乐": 1.0,
+        },
+      },
+      week: {
+        label: "本周",
+        prevLabel: "上周",
+        prevTotals: {
+          "工作": 17.0,
+          "沟通/会议": 9.2,
+          "阅读/学习": 5.0,
+          "健康/运动": 3.0,
+          "娱乐": 4.5,
+        },
+      },
+      month: {
+        label: "本月",
+        prevLabel: "上月",
+        prevTotals: {
+          "工作": 34,
+          "沟通/会议": 18,
+          "阅读/学习": 11,
+          "健康/运动": 8,
+          "娱乐": 9,
+        },
+      },
+      year: {
+        label: "本年",
+        prevLabel: "去年",
+        prevTotals: {
+          "工作": 30,
+          "沟通/会议": 12,
+          "阅读/学习": 8,
+          "健康/运动": 7.5,
+          "娱乐": 11,
+        },
+      },
+    };
+
+    const energyWeeks = [
+      {
+        label: "本周",
+        series: [
+          { day: "Mon", stamina: 6, emotion: 6, willpower: 5, cognition: 7 },
+          { day: "Tue", stamina: 7, emotion: 7, willpower: 6, cognition: 8 },
+          { day: "Wed", stamina: 8, emotion: 7, willpower: 6, cognition: 8 },
+          { day: "Thu", stamina: 6, emotion: 6, willpower: 5, cognition: 6 },
+          { day: "Fri", stamina: 7, emotion: 8, willpower: 7, cognition: 8 },
+          { day: "Sat", stamina: 8, emotion: 9, willpower: 8, cognition: 8 },
+          { day: "Sun", stamina: 7, emotion: 7, willpower: 6, cognition: 7 },
+        ],
+      },
+      {
+        label: "上周",
+        series: [
+          { day: "Mon", stamina: 5, emotion: 6, willpower: 5, cognition: 6 },
+          { day: "Tue", stamina: 6, emotion: 6, willpower: 6, cognition: 7 },
+          { day: "Wed", stamina: 7, emotion: 7, willpower: 6, cognition: 7 },
+          { day: "Thu", stamina: 6, emotion: 5, willpower: 5, cognition: 6 },
+          { day: "Fri", stamina: 6, emotion: 7, willpower: 6, cognition: 7 },
+          { day: "Sat", stamina: 7, emotion: 8, willpower: 7, cognition: 7 },
+          { day: "Sun", stamina: 6, emotion: 6, willpower: 5, cognition: 6 },
+        ],
+      },
+      {
+        label: "上上周",
+        series: [
+          { day: "Mon", stamina: 4, emotion: 5, willpower: 4, cognition: 5 },
+          { day: "Tue", stamina: 5, emotion: 5, willpower: 5, cognition: 6 },
+          { day: "Wed", stamina: 6, emotion: 6, willpower: 5, cognition: 6 },
+          { day: "Thu", stamina: 5, emotion: 5, willpower: 4, cognition: 5 },
+          { day: "Fri", stamina: 6, emotion: 6, willpower: 5, cognition: 6 },
+          { day: "Sat", stamina: 6, emotion: 7, willpower: 6, cognition: 6 },
+          { day: "Sun", stamina: 5, emotion: 5, willpower: 4, cognition: 5 },
+        ],
+      },
+    ];
+
+    const incidentWeeks = [
+      {
+        label: "本周 vs 上周",
+        current: [
+          { day: "Mon", count: 2 },
+          { day: "Tue", count: 1 },
+          { day: "Wed", count: 3 },
+          { day: "Thu", count: 0 },
+          { day: "Fri", count: 2 },
+          { day: "Sat", count: 1 },
+          { day: "Sun", count: 1 },
+        ],
+        previous: [
+          { day: "Mon", count: 1 },
+          { day: "Tue", count: 2 },
+          { day: "Wed", count: 1 },
+          { day: "Thu", count: 1 },
+          { day: "Fri", count: 3 },
+          { day: "Sat", count: 0 },
+          { day: "Sun", count: 2 },
+        ],
+      },
+      {
+        label: "上周 vs 上上周",
+        current: [
+          { day: "Mon", count: 1 },
+          { day: "Tue", count: 2 },
+          { day: "Wed", count: 1 },
+          { day: "Thu", count: 1 },
+          { day: "Fri", count: 3 },
+          { day: "Sat", count: 0 },
+          { day: "Sun", count: 2 },
+        ],
+        previous: [
+          { day: "Mon", count: 2 },
+          { day: "Tue", count: 1 },
+          { day: "Wed", count: 0 },
+          { day: "Thu", count: 0 },
+          { day: "Fri", count: 2 },
+          { day: "Sat", count: 1 },
+          { day: "Sun", count: 1 },
+        ],
+      },
+      {
+        label: "上上周 vs 三周前",
+        current: [
+          { day: "Mon", count: 2 },
+          { day: "Tue", count: 1 },
+          { day: "Wed", count: 0 },
+          { day: "Thu", count: 0 },
+          { day: "Fri", count: 2 },
+          { day: "Sat", count: 1 },
+          { day: "Sun", count: 1 },
+        ],
+        previous: [
+          { day: "Mon", count: 1 },
+          { day: "Tue", count: 1 },
+          { day: "Wed", count: 0 },
+          { day: "Thu", count: 1 },
+          { day: "Fri", count: 1 },
+          { day: "Sat", count: 0 },
+          { day: "Sun", count: 1 },
+        ],
+      },
+    ];
+
+    const calendarData = {
+      day: {
+        label: "今日",
+        events: [
+          { date: "Mon", time: "09:30-12:00", title: "项目规划", cat: "工作", mins: 150, trigger: "需求评审 SOP" },
+          { date: "Mon", time: "13:30-15:30", title: "深度工作", cat: "工作", mins: 120, trigger: "专注番茄 SOP" },
+          { date: "Mon", time: "16:00-18:00", title: "需求细化", cat: "工作", mins: 120, trigger: "需求澄清 checklist" },
+          { date: "Mon", time: "10:30-11:00", title: "站会", cat: "沟通/会议", mins: 30, trigger: "会议纪要 SOP" },
+          { date: "Mon", time: "15:30-16:12", title: "邮件/IM 处理", cat: "沟通/会议", mins: 42, trigger: "收尾清单" },
+          { date: "Mon", time: "07:30-08:30", title: "晨读：系统设计", cat: "阅读/学习", mins: 60, trigger: "阅读笔记模版" },
+          { date: "Mon", time: "12:20-13:02", title: "散步+拉伸", cat: "健康/运动", mins: 42, trigger: "运动 checklist" },
+          { date: "Mon", time: "21:00-21:54", title: "剧集放松", cat: "娱乐", mins: 54, trigger: "放松 SOP" },
+        ],
+      },
+      week: {
+        label: "本周",
+        events: [
+          { date: "Mon", time: "09:30-12:00", title: "项目规划", cat: "工作", mins: 150, trigger: "需求评审 SOP" },
+          { date: "Tue", time: "10:00-12:30", title: "深度工作", cat: "工作", mins: 150, trigger: "专注番茄 SOP" },
+          { date: "Wed", time: "14:00-17:00", title: "方案设计", cat: "工作", mins: 180, trigger: "设计评审模板" },
+          { date: "Thu", time: "09:30-12:30", title: "代码实现", cat: "工作", mins: 180, trigger: "开发 checklist" },
+          { date: "Fri", time: "13:00-16:30", title: "联调修复", cat: "工作", mins: 210, trigger: "联调 SOP" },
+          { date: "Sat", time: "10:00-15:00", title: "总结/复盘", cat: "工作", mins: 300, trigger: "复盘模板" },
+          { date: "Mon", time: "10:30-11:30", title: "站会+同步", cat: "沟通/会议", mins: 60, trigger: "会议纪要 SOP" },
+          { date: "Tue", time: "15:00-16:30", title: "跨团队讨论", cat: "沟通/会议", mins: 90, trigger: "评审模板" },
+          { date: "Wed", time: "11:00-13:00", title: "需求评审", cat: "沟通/会议", mins: 120, trigger: "需求评审 SOP" },
+          { date: "Thu", time: "16:00-17:30", title: "一对一/辅导", cat: "沟通/会议", mins: 90, trigger: "1:1 SOP" },
+          { date: "Fri", time: "17:00-19:00", title: "发布会沟通", cat: "沟通/会议", mins: 120, trigger: "发布流程 SOP" },
+          { date: "Tue", time: "07:30-09:00", title: "晨读：架构", cat: "阅读/学习", mins: 90, trigger: "阅读笔记模版" },
+          { date: "Wed", time: "20:00-21:00", title: "技术文章整理", cat: "阅读/学习", mins: 60, trigger: "知识卡片 SOP" },
+          { date: "Fri", time: "07:30-09:00", title: "专项学习", cat: "阅读/学习", mins: 90, trigger: "学习计划" },
+          { date: "Sun", time: "20:00-21:30", title: "读书会准备", cat: "阅读/学习", mins: 150, trigger: "读书会 SOP" },
+          { date: "Tue", time: "18:00-18:45", title: "跑步", cat: "健康/运动", mins: 45, trigger: "运动 checklist" },
+          { date: "Thu", time: "07:30-08:30", title: "瑜伽+拉伸", cat: "健康/运动", mins: 60, trigger: "拉伸 SOP" },
+          { date: "Sat", time: "18:00-19:15", title: "力量训练", cat: "健康/运动", mins: 75, trigger: "力量训练计划" },
+          { date: "Sun", time: "08:00-09:00", title: "游泳", cat: "健康/运动", mins: 60, trigger: "游泳 checklist" },
+          { date: "Wed", time: "21:00-22:00", title: "观影", cat: "娱乐", mins: 60, trigger: "放松 SOP" },
+          { date: "Sat", time: "20:00-21:30", title: "游戏/放松", cat: "娱乐", mins: 90, trigger: "放松 SOP" },
+          { date: "Sun", time: "16:00-17:00", title: "家庭娱乐", cat: "娱乐", mins: 60, trigger: "亲子活动清单" },
+        ],
+      },
+      month: {
+        label: "本月",
+        events: [
+          { date: "W1 Mon", time: "09:00-12:00", title: "月度启动", cat: "工作", mins: 180, trigger: "月度 OKR 模板" },
+          { date: "W1 Tue", time: "14:00-18:00", title: "需求拆解", cat: "工作", mins: 240, trigger: "需求拆解 SOP" },
+          { date: "W2 Wed", time: "10:00-13:00", title: "方案设计", cat: "工作", mins: 180, trigger: "设计评审模板" },
+          { date: "W2 Fri", time: "13:00-17:00", title: "实现与联调", cat: "工作", mins: 240, trigger: "联调 SOP" },
+          { date: "W3 Mon", time: "09:00-12:00", title: "性能优化", cat: "工作", mins: 180, trigger: "优化 checklist" },
+          { date: "W3 Thu", time: "14:00-18:00", title: "发布准备", cat: "工作", mins: 240, trigger: "发布流程 SOP" },
+          { date: "W4 Fri", time: "09:00-12:00", title: "总结复盘", cat: "工作", mins: 180, trigger: "复盘模板" },
+          { date: "W1 Thu", time: "15:00-17:00", title: "跨部门沟通", cat: "沟通/会议", mins: 120, trigger: "会议纪要 SOP" },
+          { date: "W2 Tue", time: "16:00-18:30", title: "评审会", cat: "沟通/会议", mins: 150, trigger: "评审模板" },
+          { date: "W3 Wed", time: "11:00-12:30", title: "对齐会", cat: "沟通/会议", mins: 90, trigger: "对齐要点" },
+          { date: "W4 Thu", time: "14:00-17:00", title: "培训分享", cat: "沟通/会议", mins: 180, trigger: "培训提纲" },
+          { date: "W1 Sat", time: "20:00-22:00", title: "阅读：架构", cat: "阅读/学习", mins: 120, trigger: "阅读笔记模版" },
+          { date: "W2 Sun", time: "15:00-17:00", title: "学习：算法", cat: "阅读/学习", mins: 120, trigger: "学习计划" },
+          { date: "W3 Sat", time: "19:00-21:00", title: "读书会准备", cat: "阅读/学习", mins: 120, trigger: "读书会 SOP" },
+          { date: "W4 Wed", time: "20:00-22:00", title: "技术文章整理", cat: "阅读/学习", mins: 120, trigger: "知识卡片 SOP" },
+          { date: "W1 Tue", time: "07:00-08:00", title: "晨跑", cat: "健康/运动", mins: 60, trigger: "运动 checklist" },
+          { date: "W2 Thu", time: "07:30-08:30", title: "力量训练", cat: "健康/运动", mins: 60, trigger: "力量训练计划" },
+          { date: "W3 Sun", time: "08:00-09:30", title: "游泳", cat: "健康/运动", mins: 90, trigger: "游泳 checklist" },
+          { date: "W4 Sat", time: "17:00-18:30", title: "瑜伽", cat: "健康/运动", mins: 90, trigger: "拉伸 SOP" },
+          { date: "W1 Sun", time: "20:00-21:30", title: "观影夜", cat: "娱乐", mins: 90, trigger: "放松 SOP" },
+          { date: "W2 Sat", time: "21:00-22:00", title: "游戏/放松", cat: "娱乐", mins: 60, trigger: "放松 SOP" },
+          { date: "W3 Fri", time: "19:00-21:00", title: "音乐会", cat: "娱乐", mins: 120, trigger: "放松 SOP" },
+          { date: "W4 Sun", time: "16:00-18:00", title: "家庭娱乐", cat: "娱乐", mins: 120, trigger: "亲子活动清单" },
+        ],
+      },
+      year: {
+        label: "本年",
+        events: [
+          { date: "Q1", time: "多次", title: "季度 OKR 复盘", cat: "工作", mins: 600, trigger: "OKR 复盘 SOP" },
+          { date: "Q2", time: "多次", title: "健康体检/训练", cat: "健康/运动", mins: 500, trigger: "体检+训练计划" },
+          { date: "Q3", time: "多次", title: "阅读马拉松", cat: "阅读/学习", mins: 480, trigger: "阅读笔记模版" },
+          { date: "Q4", time: "多次", title: "家庭旅行筹备", cat: "家庭", mins: 600, trigger: "旅行 checklist" },
+          { date: "全年", time: "多次", title: "季度产品发布", cat: "沟通/会议", mins: 720, trigger: "发布流程 SOP" },
+          { date: "全年", time: "多次", title: "每周复盘", cat: "工作", mins: 1120, trigger: "复盘模板" },
+          { date: "全年", time: "多次", title: "生活娱乐", cat: "娱乐", mins: 660, trigger: "放松 SOP" },
+        ],
+      },
+    };
+
+    // --- ActivityWatch bar chart with period switch ---
+    const awTabs = document.getElementById("aw-tabs");
+    let awCurrentKey = "day";
+
+    function formatDelta(cur, prev) {
+      if (prev <= 0 && cur > 0) return { pct: 100, dir: "up" };
+      if (prev <= 0 && cur <= 0) return { pct: 0, dir: "flat" };
+      const pct = ((cur - prev) / prev) * 100;
+      return { pct, dir: pct >= 0 ? "up" : "down" };
+    }
+
+    function formatMinutes(mins) {
+      if (!Number.isFinite(mins)) return "-";
+      const h = Math.floor(mins / 60);
+      const m = mins % 60;
+      if (h && m) return `${h}h${m}m`;
+      if (h) return `${h}h`;
+      return `${m}m`;
+    }
+
+    function computeCurrentTotals(key) {
+      const data = calendarData[key] || { events: [] };
+      const totals = {};
+      data.events.forEach(ev => {
+        const cat = ev.cat || "未分类";
+        const mins = ev.mins || 0;
+        totals[cat] = (totals[cat] || 0) + mins / 60;
+      });
+      return totals;
+    }
+
+    function renderAWBars(key) {
+      const dataset = awDatasets[key];
+      const prevTotals = dataset.prevTotals || {};
+      const currentTotals = computeCurrentTotals(key);
+      const allCats = Array.from(new Set([...Object.keys(prevTotals), ...Object.keys(currentTotals)]));
+      const container = document.getElementById("aw-bars");
+      container.innerHTML = "";
+      const max = Math.max(...allCats.map(cat => Math.max(currentTotals[cat] || 0, prevTotals[cat] || 0)), 1);
+
+      allCats.forEach(cat => {
+        const cur = currentTotals[cat] || 0;
+        const prev = prevTotals[cat] || 0;
+        const delta = formatDelta(cur, prev);
+        const dirSymbol = delta.dir === "up" ? "▲" : delta.dir === "down" ? "▼" : "–";
+        const deltaClass = delta.dir === "up" ? "delta up" : delta.dir === "down" ? "delta down" : "delta";
+        const el = document.createElement("div");
+        el.className = "bar-row";
+        el.innerHTML = `
+          <div>${cat}</div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${(cur / max * 100).toFixed(1)}%"></div>
+            <div style="position:absolute; inset:0; border:1px dashed rgba(255,255,255,0.1); width:${(prev / max * 100).toFixed(1)}%; pointer-events:none;"></div>
+          </div>
+          <div style="text-align:right;">
+            <div>${cur < 1 ? formatMinutes(Math.round(cur * 60)) : `${cur.toFixed(1)}h`}</div>
+            <div class="small">${dataset.prevLabel} ${prev < 1 ? formatMinutes(Math.round(prev * 60)) : `${prev.toFixed(1)}h`}</div>
+          </div>
+          <div class="${deltaClass}">${dirSymbol} ${Math.abs(delta.pct).toFixed(1)}%</div>
+        `;
+        container.appendChild(el);
+      });
+    }
+
+    // --- ActivityWatch daily/period trend line ---
+    function setAWTab(key) {
+      awCurrentKey = key;
+      document.querySelectorAll("#aw-tabs .tab").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.key === key);
+      });
+      renderAWBars(key);
+      renderCalendar(key);
+    }
+
+    awTabs.addEventListener("click", (e) => {
+      if (e.target instanceof HTMLElement && e.target.dataset.key) {
+        setAWTab(e.target.dataset.key);
+      }
+    });
+
+    // --- Energy line chart with week and dimension switch ---
+    const energyTabs = document.getElementById("energy-tabs");
+    const energySelect = document.getElementById("energy-dimension");
+    let energyIndex = 0;
+
+    const energyColors = {
+      stamina: "#7ad66c",
+      emotion: "#66b7ff",
+      willpower: "#f08ba0",
+      cognition: "#f1c232",
+      previous: "rgba(255,255,255,0.35)",
+    };
+
+    function renderEnergy() {
+      const svg = document.getElementById("energy-chart");
+      const legend = document.getElementById("energy-legend");
+      const labelEl = document.getElementById("energy-label");
+      const dim = energySelect.value;
+      const currentWeek = energyWeeks[energyIndex] || energyWeeks[0];
+      const prevWeek = energyWeeks[energyIndex + 1] || null;
+      const series = currentWeek.series;
+
+      legend.innerHTML = "";
+      svg.innerHTML = "";
+      if (labelEl) labelEl.textContent = currentWeek.label;
+
+      const w = svg.clientWidth || 600;
+      const h = svg.clientHeight || 220;
+      const padding = { l: 40, r: 16, t: 16, b: 28 };
+      const xStep = (w - padding.l - padding.r) / (series.length - 1);
+      const yScale = val => {
+        const min = 0, max = 10;
+        return h - padding.b - (val - min) / (max - min) * (h - padding.t - padding.b);
+      };
+      svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+
+      const axis = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      axis.setAttribute("x1", padding.l);
+      axis.setAttribute("x2", w - padding.r);
+      axis.setAttribute("y1", h - padding.b);
+      axis.setAttribute("y2", h - padding.b);
+      axis.setAttribute("stroke", "#2a3040");
+      axis.setAttribute("stroke-width", "1");
+      svg.appendChild(axis);
+
+      series.forEach((d, i) => {
+        const x = padding.l + i * xStep;
+        const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        text.setAttribute("x", x);
+        text.setAttribute("y", h - padding.b + 14);
+        text.setAttribute("text-anchor", "middle");
+        text.setAttribute("fill", "#8f96a8");
+        text.setAttribute("font-size", "11");
+        text.textContent = d.day;
+        svg.appendChild(text);
+      });
+
+      if (dim === "all") {
+        const metrics = ["stamina", "emotion", "willpower", "cognition"];
+        metrics.forEach(key => {
+          const item = document.createElement("div");
+          item.className = "legend-item";
+          item.innerHTML = `<span class="dot" style="background:${energyColors[key]}"></span><span>${key}</span>`;
+          legend.appendChild(item);
+
+          const pathParts = [];
+          series.forEach((d, i) => {
+            const x = padding.l + i * xStep;
+            const y = yScale(d[key]);
+            pathParts.push(`${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`);
+            const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+            dot.setAttribute("cx", x);
+            dot.setAttribute("cy", y);
+            dot.setAttribute("r", 4);
+            dot.setAttribute("fill", energyColors[key]);
+            svg.appendChild(dot);
+          });
+          const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          path.setAttribute("d", pathParts.join(" "));
+          path.setAttribute("fill", "none");
+          path.setAttribute("stroke", energyColors[key]);
+          path.setAttribute("stroke-width", "2");
+          svg.appendChild(path);
+        });
+      } else {
+        // single dimension: current week line + previous week (if exists)
+        const currentColor = energyColors[dim] || "#66b7ff";
+        const metricsLabel = { stamina: "体力", emotion: "情感", willpower: "意志", cognition: "思维" };
+        const item = document.createElement("div");
+        item.className = "legend-item";
+        item.innerHTML = `<span class="dot" style="background:${currentColor}"></span><span>${metricsLabel[dim] || dim}</span>`;
+        legend.appendChild(item);
+        if (prevWeek) {
+          const prevItem = document.createElement("div");
+          prevItem.className = "legend-item";
+          prevItem.innerHTML = `<span class="dot" style="background:${energyColors.previous}"></span><span>${prevWeek.label}</span>`;
+          legend.appendChild(prevItem);
+        }
+
+        const pathCur = [];
+        series.forEach((d, i) => {
+          const x = padding.l + i * xStep;
+          const y = yScale(d[dim]);
+          pathCur.push(`${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`);
+          const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+          dot.setAttribute("cx", x);
+          dot.setAttribute("cy", y);
+          dot.setAttribute("r", 4);
+          dot.setAttribute("fill", currentColor);
+          svg.appendChild(dot);
+        });
+        const pathA = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        pathA.setAttribute("d", pathCur.join(" "));
+        pathA.setAttribute("fill", "none");
+        pathA.setAttribute("stroke", currentColor);
+        pathA.setAttribute("stroke-width", "2");
+        svg.appendChild(pathA);
+
+        if (prevWeek) {
+          const pathPrev = [];
+          prevWeek.series.forEach((d, i) => {
+            const x = padding.l + i * xStep;
+            const y = yScale(d[dim]);
+            pathPrev.push(`${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`);
+            const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+            dot.setAttribute("cx", x);
+            dot.setAttribute("cy", y);
+            dot.setAttribute("r", 4);
+            dot.setAttribute("fill", energyColors.previous);
+            svg.appendChild(dot);
+          });
+          const pathB = document.createElementNS("http://www.w3.org/2000/svg", "path");
+          pathB.setAttribute("d", pathPrev.join(" "));
+          pathB.setAttribute("fill", "none");
+          pathB.setAttribute("stroke", energyColors.previous);
+          pathB.setAttribute("stroke-width", "2");
+          svg.appendChild(pathB);
+        }
+      }
+    }
+
+    energyTabs.addEventListener("click", (e) => {
+      const dir = e.target?.dataset?.dir;
+      if (!dir) return;
+      const delta = parseInt(dir, 10);
+      energyIndex = (energyIndex + delta + energyWeeks.length) % energyWeeks.length;
+      renderEnergy();
+    });
+
+    energySelect.addEventListener("change", () => {
+      renderEnergy();
+    });
+
+    // --- Incident count chart (right card, 周对比，带切换) ---
+    const incidentTabs = document.getElementById("incident-tabs");
+    let incidentIndex = 0;
+
+    function renderIncidents() {
+      const svg = document.getElementById("incident-chart");
+      const labelEl = document.getElementById("incident-label");
+      const current = incidentWeeks[incidentIndex] || incidentWeeks[0];
+      const seriesA = current.current;
+      const seriesB = current.previous;
+      if (labelEl) labelEl.textContent = current.label;
+
+      const w = svg.clientWidth || 600;
+      const h = svg.clientHeight || 220;
+      const padding = { l: 40, r: 16, t: 16, b: 28 };
+      const maxY = Math.max(...seriesA.map(d => d.count), ...seriesB.map(d => d.count), 1);
+      const xStep = (w - padding.l - padding.r) / (Math.max(seriesA.length - 1, 1));
+      const yScale = val => h - padding.b - (val / maxY) * (h - padding.t - padding.b);
+      svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+      svg.innerHTML = "";
+
+      const axis = document.createElementNS("http://www.w3.org/2000/svg", "line");
+      axis.setAttribute("x1", padding.l);
+      axis.setAttribute("x2", w - padding.r);
+      axis.setAttribute("y1", h - padding.b);
+      axis.setAttribute("y2", h - padding.b);
+      axis.setAttribute("stroke", "#2a3040");
+      svg.appendChild(axis);
+
+      seriesA.forEach((d, i) => {
+        const x = padding.l + i * xStep;
+        const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+        text.setAttribute("x", x);
+        text.setAttribute("y", h - padding.b + 14);
+        text.setAttribute("text-anchor", "middle");
+        text.setAttribute("fill", "#8f96a8");
+        text.setAttribute("font-size", "11");
+        text.textContent = d.day;
+        svg.appendChild(text);
+      });
+
+      const pathPartsA = [];
+      seriesA.forEach((d, i) => {
+        const x = padding.l + i * xStep;
+        const y = yScale(d.count);
+        pathPartsA.push(`${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`);
+        const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        dot.setAttribute("cx", x);
+        dot.setAttribute("cy", y);
+        dot.setAttribute("r", 4);
+        dot.setAttribute("fill", "#f19a3e");
+        svg.appendChild(dot);
+      });
+
+      const pathA = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      pathA.setAttribute("d", pathPartsA.join(" "));
+      pathA.setAttribute("fill", "none");
+      pathA.setAttribute("stroke", "#f19a3e");
+      pathA.setAttribute("stroke-width", "2");
+      svg.appendChild(pathA);
+
+      const pathPartsB = [];
+      seriesB.forEach((d, i) => {
+        const x = padding.l + i * xStep;
+        const y = yScale(d.count);
+        pathPartsB.push(`${i === 0 ? "M" : "L"}${x.toFixed(1)},${y.toFixed(1)}`);
+        const dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        dot.setAttribute("cx", x);
+        dot.setAttribute("cy", y);
+        dot.setAttribute("r", 4);
+        dot.setAttribute("fill", "#66b7ff");
+        svg.appendChild(dot);
+      });
+      const pathB = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      pathB.setAttribute("d", pathPartsB.join(" "));
+      pathB.setAttribute("fill", "none");
+      pathB.setAttribute("stroke", "#66b7ff");
+      pathB.setAttribute("stroke-width", "2");
+      svg.appendChild(pathB);
+    }
+
+    incidentTabs.addEventListener("click", (e) => {
+      const dir = e.target?.dataset?.dir;
+      if (!dir) return;
+      const delta = parseInt(dir, 10);
+      incidentIndex = (incidentIndex + delta + incidentWeeks.length) % incidentWeeks.length;
+      renderIncidents();
+    });
+
+    // --- Calendar table (sync with AW tab) ---
+    function renderCalendar(key) {
+      const dataset = calendarData[key] || calendarData.week;
+      const tbody = document.querySelector("#calendar-table tbody");
+      const labelEl = document.getElementById("calendar-label");
+      if (labelEl) labelEl.textContent = dataset.label;
+      tbody.innerHTML = "";
+      dataset.events.forEach(ev => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${ev.date}</td>
+          <td>${ev.time}</td>
+          <td>${ev.title}</td>
+          <td><span class="pill ${ev.cat === "工作" ? "blue" : ev.cat === "健康" ? "green" : "red"}">${ev.cat}</span></td>
+          <td>${ev.dur || formatMinutes(ev.mins || 0)}</td>
+          <td>${ev.trigger || "-"}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // init (after all definitions)
+    setAWTab(awCurrentKey);
+    renderEnergy();
+    renderIncidents();
+  </script>
+</body>
+</html>

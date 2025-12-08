@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>每日时间报告 2024-12-05</title>
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+      background: #0e1014;
+      color: #e9edf4;
+      margin: 0;
+      padding: 24px;
+    }
+    .card {
+      background: #161922;
+      border-radius: 16px;
+      padding: 20px;
+      margin-bottom: 20px;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.35);
+    }
+    h1 { margin: 0 0 8px 0; }
+    h2 {
+      margin: 0 0 12px 0;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .muted { color: #8c92a3; }
+    .grid { display: flex; gap: 12px; flex-wrap: wrap; }
+    .block-grid { width: 100%; }
+    .row { display: grid; grid-template-columns: 60px repeat(6, 1fr); align-items: center; gap: 4px; margin-bottom: 6px; }
+    .label { color: #8c92a3; font-size: 12px; text-align: right; padding-right: 6px; }
+    .cells { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; }
+    .cell {
+      width: 12px; height: 12px;
+      border-radius: 4px;
+      background: #2a2f3d;
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.02);
+    }
+    .cell.empty { background: #1f2431; }
+    .legend-item { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+    .dot {
+      width: 12px; height: 12px; border-radius: 50%;
+      display: inline-block; flex-shrink: 0;
+    }
+    .legend-name { flex: 1; }
+    .legend-value { color: #cfd6e6; font-variant-numeric: tabular-nums; }
+    .donut {
+      width: 280px; height: 280px;
+    }
+    .compare-row {
+      display: grid;
+      grid-template-columns: 16px 1fr 80px 80px 60px;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+      font-variant-numeric: tabular-nums;
+    }
+    .compare-row:last-child { border-bottom: none; }
+    .compare-row .name { color: #e9edf4; }
+    .compare-row .val { color: #cfd6e6; text-align: right; }
+    .delta { text-align: right; }
+    .pct { text-align: right; color: #cfd6e6; }
+    .up { color: #7ad66c; }
+    .down { color: #f08ba0; }
+    .pill-list span { display: inline-block; background: #1f2431; padding: 6px 10px; border-radius: 12px; margin: 4px; }
+  </style>
+</head>
+<body>
+  <h1>每日时间报告 · 2024-12-05</h1>
+
+  <div class="card">
+    <h2>一天的时间块 <span class="muted">(每块 10 分钟)</span></h2>
+    <div class="block-grid">
+      <div class="row"><div class="label">00:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">01:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">02:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">03:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">04:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">05:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">06:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">07:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">08:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">09:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">10:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">11:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">12:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">13:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">14:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">15:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">16:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">17:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">18:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">19:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">20:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">21:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">22:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+<div class="row"><div class="label">23:00</div><div class="cells"><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div><div class="cell empty"></div></div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>一天的日历占比</h2>
+    <div class="grid">
+      <svg class="donut" viewBox="0 0 280 280"></svg>
+      <div style="flex:1; min-width:240px;"><div class="muted">（无数据）</div></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>昨日对比</h2>
+    <div class="compare-row"><span class="dot" style="background:#888"></span><span class="name">睡眠</span><span class="val">0m</span><span class="delta ">0 min</span><span class="pct ">N/A</span></div>
+<div class="compare-row"><span class="dot" style="background:#888"></span><span class="name">工作</span><span class="val">0m</span><span class="delta ">0 min</span><span class="pct ">N/A</span></div>
+<div class="compare-row"><span class="dot" style="background:#888"></span><span class="name">健康</span><span class="val">0m</span><span class="delta ">0 min</span><span class="pct ">N/A</span></div>
+<div class="compare-row"><span class="dot" style="background:#888"></span><span class="name">阅读</span><span class="val">0m</span><span class="delta ">0 min</span><span class="pct ">N/A</span></div>
+<div class="compare-row"><span class="dot" style="background:#888"></span><span class="name">家庭日历</span><span class="val">0m</span><span class="delta ">0 min</span><span class="pct ">N/A</span></div>
+<div class="compare-row"><span class="dot" style="background:#888"></span><span class="name">无边泳池</span><span class="val">0m</span><span class="delta ">0 min</span><span class="pct ">N/A</span></div>
+<div class="compare-row"><span class="dot" style="background:#888"></span><span class="name">个人日常</span><span class="val">0m</span><span class="delta ">0 min</span><span class="pct ">N/A</span></div>
+  </div>
+
+  <div class="card">
+    <h2>今日异常</h2>
+    （暂无异常）
+  </div>
+
+  <div class="card">
+    <h2>精力评分</h2>
+    <pre class="muted" style="white-space:pre-wrap;">（未找到精力记录）</pre>
+  </div>
+
+  <div class="card">
+    <h2>突发任务</h2>
+    （无突发任务）
+  </div>
+</body>
+</html>

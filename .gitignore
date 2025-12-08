@@ -1,9 +1,15 @@
-# Python
+# macOS Finder metadata; not useful in git history
+.DS_Store
+
+# Python bytecode/cache
 __pycache__/
 *.py[cod]
 *$py.class
 *.so
 .Python
+*.pyc
+
+# Packaging/build artifacts
 build/
 develop-eggs/
 dist/
@@ -26,15 +32,14 @@ ENV/
 env/
 .venv
 
-# IDE
+# IDE/editor
 .vscode/
 .idea/
 *.swp
 *.swo
-.DS_Store
 *.tmp
 
-# Project specific
+# Project-specific
 *.log
 .env
 .env.local
@@ -44,3 +49,9 @@ env/
 .genreleases/
 *.zip
 sdd-*/
+
+# Tool/cache outputs that should stay local
+.cache/
+
+# Generated HTML outputs (versioned sources live under html/v1)
+html/output/
