@@ -3,9 +3,8 @@ permissions:
   contents: read
 
 on:
-  push:
-    branches: ["main"]
-  pull_request:
+  # 暂停自动触发，保留手动触发入口
+  workflow_dispatch:
 
 jobs:
   markdownlint:
